@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>EitorfJam Kasse 2026</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="EJ Kasse">
+<link rel="apple-touch-icon" href="icon-512.png">
+
+<link href="https://fonts.googleapis.com/css2?family=Righteous&family=Space+Mono:wght@400;700&family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --pink: #ff2e8b;
+  --lime: #00e5cc;
+  --gold: #ffb830;
+  --bg: #0a1220;
+  --card: rgba(18,30,52,0.92);
+  --border: rgba(255,46,139,0.2);
+  --border-lime: rgba(0,229,204,0.3);
+  --text: #e8f2fb;
+  --muted: #5a7a9a;
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+html, body { height:100%; overflow:hidden; font-family:'Fredoka',sans-serif; background:var(--bg); color:var(--text); }
+
+.bg {
+  position:fixed; inset:0; z-index:0;
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(255,46,139,.12) 0%, transparent 45%),
+    radial-gradient(ellipse at 85% 5%, rgba(255,184,48,.08) 0%, transparent 45%),
+    radial-gradient(ellipse at 50% 100%, rgba(0,229,204,.07) 0%, transparent 45%),
+    var(--bg);
+}
+.app { position:relative; z-index:1; height:100vh; display:flex; flex-direction:column; }
+
+/* ── HEADER ── */
+header {
+  flex-shrink:0; background:rgba(8,16,30,.97); border-bottom:1px solid var(--border);
+  padding:.5rem 1.2rem; display:flex; align-items:center; justify-content:space-between; gap:.8rem;
+}
+.h-logo { font-family:'Righteous',cursive; font-size:1.2rem; background:linear-gradient(120deg,var(--pink),var(--gold)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; white-space:nowrap; }
+.h-totals { display:flex; gap:.5rem; flex:1; justify-content:center; }
+.h-stat { text-align:center; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.07); border-radius:10px; padding:.28rem .65rem; min-width:68px; }
+.h-stat .v { font-family:'Righteous',cursive; font-size:.95rem; }
+.h-stat .l { font-family:'Space Mono',monospace; font-size:.5rem; letter-spacing:1px; color:var(--muted); text-transform:uppercase; }
+.v-lime{color:var(--lime);} .v-gold{color:var(--gold);} .v-pink{color:var(--pink);}
+.h-clock { font-family:'Space Mono',monospace; font-size:.72rem; color:var(--muted); white-space:nowrap; }
+
+/* ── TABS ── */
+.tabs { flex-shrink:0; display:flex; background:rgba(6,12,24,.95); border-bottom:1px solid var(--border); }
+.tab {
+  flex:1; padding:.6rem .3rem; text-align:center; cursor:pointer;
+  font-family:'Space Mono',monospace; font-size:.6rem; letter-spacing:1px; text-transform:uppercase;
+  color:var(--muted); border-bottom:2px solid transparent; transition:all .2s;
+}
+.tab.active { color:var(--lime); border-bottom-color:var(--lime); background:rgba(0,229,204,.04); }
+
+/* ── PAGES ── */
+.page { display:none; flex:1; overflow:hidden; padding:.8rem; flex-direction:column; gap:.75rem; }
+.page.active { display:flex; }
+.section-label { font-family:'Space Mono',monospace; font-size:.58rem; letter-spacing:3px; text-transform:uppercase; color:var(--gold); display:block; margin-bottom:.4rem; }
+
+/* ═══════════════════════════════
+   MARKEN PAGE
+═══════════════════════════════ */
+.marken-layout {
+  display:grid;
+  grid-template-columns: 1fr 1fr;
+  gap:.75rem;
+  flex:1;
+  min-height:0;
+  overflow:hidden;
+}
+
+/* ── LEFT: Schnellwahl ── */
+.schnellwahl-col { display:flex; flex-direction:column; gap:.6rem; min-height:0; }
+
+.paket-btn {
+  flex:1;
+  background:var(--card); border:1px solid var(--border-lime); border-radius:18px;
+  padding:0 1.4rem;
+  display:flex; align-items:center; justify-content:space-between;
+  cursor:pointer; transition:all .12s; backdrop-filter:blur(8px);
+  position:relative; overflow:hidden; min-height:0;
+}
+.paket-btn::before {
+  content:''; position:absolute; inset:0;
+  background:radial-gradient(ellipse at 30% 50%, rgba(0,229,204,.07), transparent 70%);
+  opacity:0; transition:opacity .15s;
+}
+.paket-btn:active { transform:scale(.97); border-color:var(--lime); background:rgba(0,229,204,.09); }
+.paket-btn:active::before { opacity:1; }
+
+.pb-left { display:flex; align-items:baseline; gap:.6rem; }
+.pb-num { font-family:'Righteous',cursive; font-size:clamp(3rem,5vw,5rem); color:var(--lime); line-height:1; }
+.pb-unit { font-family:'Space Mono',monospace; font-size:.72rem; color:var(--muted); }
+.pb-price { font-family:'Righteous',cursive; font-size:clamp(1.1rem,2vw,1.6rem); color:var(--text); }
+.pb-badge {
+  position:absolute; top:.6rem; right:.8rem;
+  background:rgba(0,229,204,.15); border:1px solid rgba(0,229,204,.4);
+  border-radius:6px; font-family:'Space Mono',monospace; font-size:.52rem;
+  color:var(--lime); padding:.15rem .4rem; letter-spacing:1.5px;
+}
+.paket-btn.featured { border-color:rgba(0,229,204,.55); border-width:1.5px; }
+
+/* ── RIGHT: Warenkorb + Buchen + Freie Eingabe ── */
+.right-col {
+  display:flex; flex-direction:column; gap:.5rem; min-height:0; overflow:hidden;
+}
+
+/* Warenkorb-Anzeige */
+.cart-display {
+  flex-shrink:0;
+  background:var(--card); border:1px solid var(--border-lime); border-radius:16px;
+  padding:.65rem 1rem; text-align:center; backdrop-filter:blur(8px);
+  transition:all .2s;
+}
+.cart-display.has-items { border-color:rgba(0,229,204,.6); background:rgba(0,229,204,.07); }
+.cart-display .cd-count { font-family:'Righteous',cursive; font-size:2.6rem; color:var(--lime); line-height:1; }
+.cart-display .cd-unit  { font-family:'Space Mono',monospace; font-size:.58rem; color:var(--muted); letter-spacing:2px; text-transform:uppercase; margin-top:.1rem; }
+.cart-display .cd-price { font-family:'Righteous',cursive; font-size:1.3rem; color:var(--text); margin-top:.25rem; }
+
+/* Buchen Button — große Fläche */
+.buchen-btn {
+  flex:1;
+  border-radius:18px; cursor:pointer;
+  background:linear-gradient(160deg, rgba(0,229,204,.15), rgba(0,229,204,.05));
+  border:1px solid rgba(0,229,204,.2);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.3rem;
+  transition:all .15s; opacity:.35; pointer-events:none;
+  min-height:70px;
+}
+.buchen-btn.ready {
+  opacity:1; pointer-events:auto;
+  background:linear-gradient(160deg,rgba(0,229,204,.22),rgba(0,229,204,.08));
+  border-color:rgba(0,229,204,.55);
+}
+.buchen-btn.ready:active { transform:scale(.97); background:rgba(0,229,204,.3); }
+.bb-label { font-family:'Righteous',cursive; font-size:1.4rem; color:var(--lime); }
+.bb-sub   { font-family:'Space Mono',monospace; font-size:.58rem; color:var(--muted); letter-spacing:1px; text-transform:uppercase; }
+
+/* Reset */
+.reset-btn {
+  flex-shrink:0;
+  padding:.6rem; border-radius:12px; border:1px solid rgba(255,46,139,.3);
+  background:rgba(255,46,46,.06); color:var(--pink); font-family:'Space Mono',monospace;
+  font-size:.62rem; cursor:pointer; letter-spacing:1px; text-align:center;
+  transition:all .12s; text-transform:uppercase;
+}
+.reset-btn:active { background:rgba(255,46,46,.16); transform:scale(.97); }
+
+/* Divider */
+.col-divider { height:1px; background:rgba(255,255,255,.07); flex-shrink:0; }
+
+/* Freie Eingabe */
+.custom-block {
+  background:var(--card); border:1px solid var(--border); border-radius:14px;
+  padding:.6rem; backdrop-filter:blur(8px); flex-shrink:0;
+}
+.custom-mini-display {
+  background:rgba(0,0,0,.25); border:1px solid rgba(0,229,204,.18); border-radius:10px;
+  padding:.35rem .6rem; display:flex; align-items:baseline; justify-content:space-between; margin-bottom:.45rem;
+}
+.cmd-num   { font-family:'Righteous',cursive; font-size:1.4rem; color:var(--lime); }
+.cmd-price { font-family:'Space Mono',monospace; font-size:.72rem; color:var(--muted); }
+
+.mk-numpad { display:grid; grid-template-columns:repeat(3,1fr); gap:.3rem; }
+.mn {
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.07); border-radius:10px;
+  padding:.6rem .2rem; font-family:'Fredoka',sans-serif; font-size:1.1rem; font-weight:700;
+  color:var(--text); cursor:pointer; text-align:center; transition:all .12s;
+}
+.mn:active { transform:scale(.92); background:rgba(0,229,204,.12); border-color:var(--lime); }
+.mn.del { color:var(--pink); }
+.mn.add {
+  grid-column:1/-1; background:rgba(0,229,204,.1); border:1px solid rgba(0,229,204,.3);
+  color:var(--lime); font-size:.88rem; padding:.6rem;
+}
+.mn.add:active { background:rgba(0,229,204,.2); transform:scale(.98); }
+
+/* ═══════════════════════════════
+   SPENDE PAGE
+═══════════════════════════════ */
+.spende-wrap { display:grid; grid-template-columns:1fr 1fr; gap:.75rem; flex:1; min-height:0; }
+.spende-left { display:flex; flex-direction:column; gap:.6rem; }
+.spende-display {
+  background:var(--card); border:1px solid rgba(255,184,48,.3); border-radius:18px;
+  padding:1.6rem 2rem; text-align:center; backdrop-filter:blur(8px);
+}
+.sd-label { font-family:'Space Mono',monospace; font-size:.6rem; letter-spacing:3px; text-transform:uppercase; color:var(--gold); margin-bottom:.4rem; }
+.sd-amount { font-family:'Righteous',cursive; font-size:3.8rem; color:var(--text); line-height:1; }
+.sd-euro { font-size:2rem; color:var(--muted); margin-right:.15rem; }
+.presets-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:.45rem; }
+.pre-btn {
+  padding:.75rem .3rem; border-radius:11px; border:1px solid rgba(255,184,48,.3);
+  background:rgba(255,184,48,.07); color:var(--gold); font-family:'Space Mono',monospace;
+  font-size:.82rem; cursor:pointer; text-align:center; transition:all .12s;
+}
+.pre-btn:active { background:rgba(255,184,48,.22); transform:scale(.95); }
+.spende-right { display:flex; flex-direction:column; }
+.sp-numpad { display:grid; grid-template-columns:repeat(3,1fr); gap:.5rem; height:100%; }
+.sn {
+  background:var(--card); border:1px solid rgba(255,255,255,.08); border-radius:14px;
+  font-family:'Fredoka',sans-serif; font-size:1.5rem; font-weight:700;
+  color:var(--text); cursor:pointer; text-align:center; transition:all .12s; backdrop-filter:blur(8px);
+  display:flex; align-items:center; justify-content:center;
+}
+.sn:active { transform:scale(.93); background:rgba(255,184,48,.1); border-color:var(--gold); }
+.sn.del { color:var(--pink); }
+.sn.ok { grid-column:1/-1; background:linear-gradient(135deg,var(--gold),#d49820); color:var(--bg); border:none; font-size:1.15rem; font-weight:700; }
+.sn.ok:active { transform:scale(.97); }
+
+/* ═══════════════════════════════
+   ÜBERSICHT
+═══════════════════════════════ */
+.stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:.7rem; }
+.sc { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:1.1rem 1.2rem; backdrop-filter:blur(8px); }
+.sc.full { grid-column:1/-1; }
+.sc .sl { font-family:'Space Mono',monospace; font-size:.56rem; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:.3rem; }
+.sc .sv { font-family:'Righteous',cursive; font-size:1.9rem; }
+.sc .ss { font-size:.78rem; color:var(--muted); margin-top:.2rem; }
+.tx-list { display:flex; flex-direction:column; gap:.4rem; max-height:280px; overflow-y:auto; }
+.tx { display:flex; align-items:center; gap:.6rem; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.05); border-radius:10px; padding:.55rem .8rem; }
+.tx .ti { font-size:1.1rem; flex-shrink:0; }
+.tx .td { flex:1; }
+.tx .tn { font-size:.85rem; font-weight:600; }
+.tx .tt { font-family:'Space Mono',monospace; font-size:.58rem; color:var(--muted); }
+.tx .ta { font-family:'Space Mono',monospace; font-size:.85rem; font-weight:700; }
+.ta-lime{color:var(--lime);} .ta-gold{color:var(--gold);}
+
+/* ═══════════════════════════════
+   EINSTELLUNGEN
+═══════════════════════════════ */
+.settings-section { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:1.2rem; backdrop-filter:blur(8px); }
+.settings-section+.settings-section { margin-top:.7rem; }
+.ss-title { font-family:'Righteous',cursive; font-size:1.1rem; color:var(--text); margin-bottom:1rem; }
+.setting-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.5rem 0; border-bottom:1px solid rgba(255,255,255,.05); }
+.setting-row:last-child { border-bottom:none; }
+.sr-label { font-size:.9rem; color:var(--text); }
+.sr-sub { font-size:.73rem; color:var(--muted); margin-top:.1rem; }
+.sr-right { display:flex; align-items:center; gap:.5rem; }
+.price-input { background:rgba(255,255,255,.07); border:1px solid var(--border); border-radius:10px; color:var(--text); font-family:'Space Mono',monospace; font-size:1rem; padding:.4rem .7rem; width:90px; text-align:right; outline:none; }
+.price-input:focus { border-color:var(--lime); }
+.save-btn { padding:.5rem 1.1rem; border-radius:10px; border:none; cursor:pointer; background:linear-gradient(135deg,var(--lime),#00b8a3); color:var(--bg); font-family:'Fredoka',sans-serif; font-size:.95rem; font-weight:700; transition:all .12s; }
+.save-btn:active { transform:scale(.95); }
+.danger-btn { width:100%; padding:.8rem; border-radius:10px; border:1px solid rgba(255,46,46,.35); background:rgba(255,46,46,.08); color:#ff5555; font-family:'Space Mono',monospace; font-size:.7rem; letter-spacing:1px; cursor:pointer; transition:all .12s; text-transform:uppercase; margin-top:.8rem; }
+.danger-btn:active { background:rgba(255,46,46,.2); }
+
+/* ═══════════════════════════════
+   CHECKOUT MODAL
+═══════════════════════════════ */
+.modal-overlay {
+  position:fixed; inset:0; z-index:200;
+  background:rgba(5,10,20,.88); backdrop-filter:blur(12px);
+  display:flex; align-items:center; justify-content:center;
+  opacity:0; pointer-events:none; transition:opacity .2s;
+}
+.modal-overlay.show { opacity:1; pointer-events:auto; }
+.modal {
+  background:#0d1e38; border:1px solid rgba(0,229,204,.3); border-radius:24px;
+  width:min(500px,94vw); padding:1.5rem; display:flex; flex-direction:column; gap:1rem;
+  transform:translateY(30px) scale(.97); transition:transform .25s ease;
+  box-shadow:0 30px 80px rgba(0,0,0,.6);
+}
+.modal-overlay.show .modal { transform:translateY(0) scale(1); }
+
+.modal-summary {
+  background:rgba(0,229,204,.06); border:1px solid rgba(0,229,204,.2); border-radius:16px;
+  padding:1rem 1.4rem; display:flex; align-items:center; justify-content:space-between;
+}
+.ms-left .ms-label { font-family:'Space Mono',monospace; font-size:.6rem; color:var(--muted); letter-spacing:2px; text-transform:uppercase; margin-bottom:.25rem; }
+.ms-left .ms-val { font-family:'Righteous',cursive; font-size:1.3rem; color:var(--text); }
+.ms-price { font-family:'Righteous',cursive; font-size:2.6rem; color:var(--lime); }
+
+.modal-gegeben-label { font-family:'Space Mono',monospace; font-size:.6rem; letter-spacing:3px; text-transform:uppercase; color:var(--gold); }
+.gegeben-display {
+  background:rgba(0,0,0,.3); border:2px solid rgba(255,184,48,.4); border-radius:14px;
+  padding:.7rem 1.2rem; display:flex; align-items:baseline; justify-content:flex-end; gap:.3rem; min-height:64px;
+}
+.gd-prefix { font-family:'Space Mono',monospace; font-size:1.1rem; color:var(--muted); }
+.gd-val    { font-family:'Righteous',cursive; font-size:2.8rem; color:var(--gold); line-height:1; }
+
+.schein-btns { display:grid; grid-template-columns:repeat(5,1fr); gap:.45rem; }
+.schein-btn {
+  padding:.55rem .3rem; border-radius:10px; border:1px solid rgba(255,184,48,.3);
+  background:rgba(255,184,48,.07); color:var(--gold); font-family:'Righteous',cursive;
+  font-size:1rem; cursor:pointer; text-align:center; transition:all .12s;
+}
+.schein-btn:active { background:rgba(255,184,48,.22); transform:scale(.94); }
+
+.modal-numpad { display:grid; grid-template-columns:repeat(3,1fr); gap:.45rem; }
+.mnn {
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08); border-radius:12px;
+  padding:.75rem .3rem; font-family:'Fredoka',sans-serif; font-size:1.3rem; font-weight:700;
+  color:var(--text); cursor:pointer; text-align:center; transition:all .12s;
+}
+.mnn:active { transform:scale(.93); background:rgba(255,184,48,.1); border-color:var(--gold); }
+.mnn.del { color:var(--pink); }
+
+.rueckgeld-box {
+  background:rgba(0,0,0,.25); border-radius:14px; padding:.85rem 1.2rem;
+  display:flex; align-items:center; justify-content:space-between;
+  border:1px solid rgba(255,255,255,.06); transition:all .2s;
+}
+.rueckgeld-box.pos { border-color:rgba(0,229,204,.35); background:rgba(0,229,204,.06); }
+.rueckgeld-box.neg { border-color:rgba(255,46,139,.35); background:rgba(255,46,139,.06); }
+.rg-label { font-family:'Space Mono',monospace; font-size:.65rem; color:var(--muted); text-transform:uppercase; letter-spacing:2px; }
+.rg-val { font-family:'Righteous',cursive; font-size:2.2rem; color:var(--muted); }
+.rg-val.pos { color:var(--lime); }
+.rg-val.neg { color:var(--pink); }
+
+.modal-actions { display:grid; grid-template-columns:auto 1fr 1fr; gap:.5rem; }
+.modal-cancel { padding:.85rem .9rem; border-radius:12px; border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.05); color:var(--muted); font-family:'Fredoka',sans-serif; font-size:.95rem; cursor:pointer; transition:all .12s; }
+.modal-cancel:active { background:rgba(255,255,255,.1); }
+.modal-confirm { padding:.85rem; border-radius:12px; border:none; cursor:pointer; background:linear-gradient(135deg,var(--lime),#00b8a3); color:var(--bg); font-family:'Fredoka',sans-serif; font-size:1.05rem; font-weight:700; transition:all .12s; }
+.modal-confirm:active { transform:scale(.97); }
+.modal-confirm.modal-karte { background:linear-gradient(135deg,#7c5cff,#5a3fd9); color:#fff; }
+
+/* ── FLASH ── */
+.flash {
+  position:fixed; top:50%; left:50%; transform:translate(-50%,-50%) scale(.7);
+  background:rgba(0,229,204,.12); border:1px solid var(--lime); border-radius:20px;
+  padding:1.1rem 2.2rem; text-align:center; pointer-events:none; opacity:0;
+  transition:all .15s; z-index:999; backdrop-filter:blur(14px);
+}
+.flash.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+.flash .fv { font-family:'Righteous',cursive; font-size:2rem; color:var(--lime); }
+.flash .fl { font-family:'Space Mono',monospace; font-size:.68rem; color:var(--muted); margin-top:.15rem; letter-spacing:2px; text-transform:uppercase; }
+.flash.gold { background:rgba(255,184,48,.12); border-color:var(--gold); }
+.flash.gold .fv { color:var(--gold); }
+
+::-webkit-scrollbar { width:3px; }
+::-webkit-scrollbar-thumb { background:rgba(255,46,139,.25); border-radius:4px; }
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="app">
+
+<!-- HEADER -->
+<header>
+  <div class="h-logo">EitorfJam '26</div>
+  <div class="h-totals">
+    <div class="h-stat"><div class="v v-lime" id="tb-marken">0,00 €</div><div class="l">Marken</div></div>
+    <div class="h-stat"><div class="v v-gold" id="tb-spenden">0,00 €</div><div class="l">Spenden</div></div>
+    <div class="h-stat"><div class="v v-pink" id="tb-gesamt">0,00 €</div><div class="l">Gesamt</div></div>
+  </div>
+  <div class="h-clock" id="clock">--:--</div>
+</header>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab active" onclick="showPage('marken',this)">🎟 Marken</div>
+  <div class="tab" onclick="showPage('spenden',this)">💛 Spende</div>
+  <div class="tab" onclick="showPage('uebersicht',this)">📊 Übersicht</div>
+  <div class="tab" onclick="showPage('settings',this)">⚙️ Einstellungen</div>
+</div>
+
+<!-- ══ MARKEN ══ -->
+<div class="page active" id="page-marken">
+  <div class="marken-layout">
+
+    <!-- LINKS: Schnellwahl -->
+    <div class="schnellwahl-col">
+      <span class="section-label">// Schnellwahl</span>
+      <div class="paket-btn" onclick="addToCart(5)">
+        <div class="pb-left">
+          <span class="pb-num">5</span>
+          <span class="pb-unit">Marken</span>
+        </div>
+        <span class="pb-price" id="pb-price-5">–</span>
+      </div>
+      <div class="paket-btn featured" onclick="addToCart(10)">
+        <span class="pb-badge">TOP</span>
+        <div class="pb-left">
+          <span class="pb-num">10</span>
+          <span class="pb-unit">Marken</span>
+        </div>
+        <span class="pb-price" id="pb-price-10">–</span>
+      </div>
+      <div class="paket-btn" onclick="addToCart(20)">
+        <div class="pb-left">
+          <span class="pb-num">20</span>
+          <span class="pb-unit">Marken</span>
+        </div>
+        <span class="pb-price" id="pb-price-20">–</span>
+      </div>
+    </div>
+
+    <!-- RECHTS: Warenkorb + Buchen + Freie Eingabe -->
+    <div class="right-col">
+      <span class="section-label">// Warenkorb</span>
+
+      <!-- Zähler -->
+      <div class="cart-display" id="cart-display">
+        <div class="cd-count" id="cd-count">0</div>
+        <div class="cd-unit">Marken</div>
+        <div class="cd-price" id="cd-price">–</div>
+      </div>
+
+      <!-- Buchen -->
+      <div class="buchen-btn" id="buchen-btn" onclick="openCheckout()">
+        <span class="bb-label">Buchen →</span>
+        <span class="bb-sub">Kasse öffnen</span>
+      </div>
+
+      <!-- Reset -->
+      <div class="reset-btn" onclick="resetCart()">✕ Reset</div>
+
+      <div class="col-divider"></div>
+
+      <!-- Freie Eingabe -->
+      <span class="section-label">// Freie Eingabe</span>
+      <div class="custom-block">
+        <div class="custom-mini-display">
+          <span class="cmd-num" id="mk-num">0</span>
+          <span class="cmd-price" id="mk-price">–</span>
+        </div>
+        <div class="mk-numpad">
+          <div class="mn" onclick="mkNum('1')">1</div>
+          <div class="mn" onclick="mkNum('2')">2</div>
+          <div class="mn" onclick="mkNum('3')">3</div>
+          <div class="mn" onclick="mkNum('4')">4</div>
+          <div class="mn" onclick="mkNum('5')">5</div>
+          <div class="mn" onclick="mkNum('6')">6</div>
+          <div class="mn" onclick="mkNum('7')">7</div>
+          <div class="mn" onclick="mkNum('8')">8</div>
+          <div class="mn" onclick="mkNum('9')">9</div>
+          <div class="mn del" onclick="mkDel()">⌫</div>
+          <div class="mn" onclick="mkNum('0')">0</div>
+          <div class="mn del" onclick="mkClear()">C</div>
+          <div class="mn add" onclick="addCustomToCart()">+ Hinzufügen</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ SPENDE ══ -->
+<div class="page" id="page-spenden">
+  <div class="spende-wrap">
+    <div class="spende-left">
+      <div class="spende-display">
+        <div class="sd-label">// Spendenbetrag</div>
+        <div class="sd-amount"><span class="sd-euro">€</span><span id="sp-val">0</span></div>
+      </div>
+      <div class="presets-grid">
+        <div class="pre-btn" onclick="spPreset('1')">1 €</div>
+        <div class="pre-btn" onclick="spPreset('2')">2 €</div>
+        <div class="pre-btn" onclick="spPreset('5')">5 €</div>
+        <div class="pre-btn" onclick="spPreset('10')">10 €</div>
+        <div class="pre-btn" onclick="spPreset('20')">20 €</div>
+        <div class="pre-btn" onclick="spPreset('50')">50 €</div>
+        <div class="pre-btn" onclick="spPreset('100')">100 €</div>
+        <div class="pre-btn" style="color:var(--muted);border-color:rgba(255,255,255,.1);background:rgba(255,255,255,.04)" onclick="spReset()">C</div>
+      </div>
+    </div>
+    <div class="spende-right">
+      <div class="sp-numpad">
+        <div class="sn" onclick="spNum('1')">1</div>
+        <div class="sn" onclick="spNum('2')">2</div>
+        <div class="sn" onclick="spNum('3')">3</div>
+        <div class="sn" onclick="spNum('4')">4</div>
+        <div class="sn" onclick="spNum('5')">5</div>
+        <div class="sn" onclick="spNum('6')">6</div>
+        <div class="sn" onclick="spNum('7')">7</div>
+        <div class="sn" onclick="spNum('8')">8</div>
+        <div class="sn" onclick="spNum('9')">9</div>
+        <div class="sn del" onclick="spDel()">⌫</div>
+        <div class="sn" onclick="spNum('0')">0</div>
+        <div class="sn" onclick="spNum(',')">‚</div>
+        <div class="sn ok" onclick="bookSpende()">💛 Spende buchen</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ÜBERSICHT ══ -->
+<div class="page" id="page-uebersicht">
+  <div class="stats-grid">
+    <div class="sc"><div class="sl">// Marken-Einnahmen</div><div class="sv v-lime" id="st-marken">0,00 €</div><div class="ss" id="st-marken-sub">0 Marken verkauft</div></div>
+    <div class="sc"><div class="sl">// Spenden</div><div class="sv v-gold" id="st-spenden">0,00 €</div><div class="ss" id="st-spenden-sub">0 Spenden</div></div>
+
+    <div class="sc"><div class="sl">// 💵 Bargeld (Marken)</div><div class="sv" style="color:#a3e635" id="st-bar">0,00 €</div><div class="ss" id="st-bar-sub">0 Buchungen</div></div>
+    <div class="sc"><div class="sl">// 💳 Kartenzahlung (Marken)</div><div class="sv" style="color:#9b87ff" id="st-karte">0,00 €</div><div class="ss" id="st-karte-sub">0 Buchungen</div></div>
+
+    <div class="sc full"><div class="sl">// Gesamteinnahmen</div><div class="sv v-pink" id="st-gesamt">0,00 €</div><div class="ss">Marken + Spenden</div></div>
+    <div class="sc full">
+      <div class="sl" style="margin-bottom:.7rem">// Letzte Buchungen</div>
+      <div class="tx-list" id="tx-list"><div style="color:var(--muted);font-family:'Space Mono',monospace;font-size:.75rem;padding:1rem 0;text-align:center;">Noch keine Buchungen</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ EINSTELLUNGEN ══ -->
+<div class="page" id="page-settings">
+  <div class="settings-section">
+    <div class="ss-title">🎟 Markenpreis</div>
+    <div class="setting-row">
+      <div><div class="sr-label">Preis pro Marke</div><div class="sr-sub">Gilt für Schnellwahl und freie Eingabe</div></div>
+      <div class="sr-right">
+        <input class="price-input" type="number" id="markenpreis-input" min="0.1" max="99" step="0.1" placeholder="1.00" inputmode="decimal">
+        <span style="font-family:'Space Mono',monospace;font-size:.85rem;color:var(--muted);">€</span>
+        <button class="save-btn" onclick="savePreis()">Speichern</button>
+      </div>
+    </div>
+    <div style="margin-top:.8rem;padding:.6rem .8rem;background:rgba(0,229,204,.05);border:1px solid rgba(0,229,204,.15);border-radius:10px;">
+      <div style="font-family:'Space Mono',monospace;font-size:.6rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:.4rem;">Aktuelle Paketpreise</div>
+      <div id="preview-preise" style="font-family:'Space Mono',monospace;font-size:.78rem;color:var(--lime);line-height:2;"></div>
+    </div>
+  </div>
+  <div class="settings-section">
+    <div class="ss-title">⚠️ Daten zurücksetzen</div>
+    <div style="font-size:.85rem;color:var(--muted);line-height:1.6;">Löscht alle Buchungen. Der Markenpreis bleibt erhalten.</div>
+    <button class="danger-btn" onclick="confirmReset()">Alle Buchungen löschen</button>
+  </div>
+</div>
+
+</div>
+
+<!-- ══ CHECKOUT MODAL ══ -->
+<div class="modal-overlay" id="modal-overlay" onclick="handleOverlayClick(event)">
+  <div class="modal" id="modal">
+    <div class="modal-summary">
+      <div class="ms-left">
+        <div class="ms-label">Buchung</div>
+        <div class="ms-val" id="modal-summary-text">– Marken</div>
+      </div>
+      <div class="ms-price" id="modal-total-price">0,00 €</div>
+    </div>
+    <div class="modal-gegeben-label">// Gegeben</div>
+    <div class="gegeben-display">
+      <span class="gd-prefix">€</span>
+      <span class="gd-val" id="gd-val">–</span>
+    </div>
+    <div class="schein-btns">
+      <div class="schein-btn" onclick="setGegeben('5')">5 €</div>
+      <div class="schein-btn" onclick="setGegeben('10')">10 €</div>
+      <div class="schein-btn" onclick="setGegeben('20')">20 €</div>
+      <div class="schein-btn" onclick="setGegeben('50')">50 €</div>
+      <div class="schein-btn" onclick="setGegeben('100')">100 €</div>
+    </div>
+    <div class="modal-numpad">
+      <div class="mnn" onclick="gebeNum('1')">1</div>
+      <div class="mnn" onclick="gebeNum('2')">2</div>
+      <div class="mnn" onclick="gebeNum('3')">3</div>
+      <div class="mnn" onclick="gebeNum('4')">4</div>
+      <div class="mnn" onclick="gebeNum('5')">5</div>
+      <div class="mnn" onclick="gebeNum('6')">6</div>
+      <div class="mnn" onclick="gebeNum('7')">7</div>
+      <div class="mnn" onclick="gebeNum('8')">8</div>
+      <div class="mnn" onclick="gebeNum('9')">9</div>
+      <div class="mnn del" onclick="gebeDel()">⌫</div>
+      <div class="mnn" onclick="gebeNum('0')">0</div>
+      <div class="mnn" onclick="gebeNum(',')">‚</div>
+    </div>
+    <div class="rueckgeld-box" id="rg-box">
+      <span class="rg-label">Rückgeld</span>
+      <span class="rg-val" id="rg-val">–</span>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeCheckout()">Abbrechen</button>
+      <button class="modal-confirm modal-karte" onclick="confirmCheckout('karte')">💳 Karte</button>
+      <button class="modal-confirm" onclick="confirmCheckout('bar')">💵 Bar</button>
+    </div>
+  </div>
+</div>
+
+<!-- FLASH -->
+<div class="flash" id="flash"><div class="fv" id="flash-val"></div><div class="fl" id="flash-lbl"></div></div>
+
+<script>
+const PAKETE = [5, 10, 20];
+
+let markenpreis  = parseFloat(localStorage.getItem('ej_preis') || '0');
+let transactions = JSON.parse(localStorage.getItem('ej_tx') || '[]');
+let cartMarken   = 0;
+let mkStr        = '0';
+let spStr        = '0';
+let gebeStr      = '';
+
+// ── INIT ──
+function init() {
+  updateClock(); setInterval(updateClock, 1000);
+  refreshPriceLabels();
+  updateCartBar();
+  updateMkDisplay();
+  updateTopbar();
+}
+
+// ── PRICE LABELS ──
+function refreshPriceLabels() {
+  PAKETE.forEach(n => {
+    const el = document.getElementById(`pb-price-${n}`);
+    if (el) el.textContent = markenpreis > 0 ? fmt(n * markenpreis) : '–';
+  });
+}
+
+// ── CART ──
+function addToCart(n) {
+  if (!markenpreis) { showFlash('Preis fehlt!', 'Einstellungen öffnen', true); return; }
+  cartMarken += n;
+  updateCartBar();
+  vib(20);
+}
+function resetCart() { cartMarken = 0; updateCartBar(); }
+function updateCartBar() {
+  document.getElementById('cd-count').textContent = cartMarken;
+  document.getElementById('cd-price').textContent =
+    (markenpreis > 0 && cartMarken > 0) ? fmt(cartMarken * markenpreis) : '–';
+  document.getElementById('cart-display').classList.toggle('has-items', cartMarken > 0);
+  document.getElementById('buchen-btn').classList.toggle('ready', cartMarken > 0);
+}
+
+// ── CUSTOM NUMPAD ──
+function mkNum(n) {
+  if (mkStr === '0') mkStr = n; else if (mkStr.length < 4) mkStr += n;
+  updateMkDisplay();
+}
+function mkDel() { mkStr = mkStr.length > 1 ? mkStr.slice(0,-1) : '0'; updateMkDisplay(); }
+function mkClear() { mkStr = '0'; updateMkDisplay(); }
+function updateMkDisplay() {
+  const n = parseInt(mkStr) || 0;
+  document.getElementById('mk-num').textContent = n;
+  document.getElementById('mk-price').textContent =
+    (markenpreis > 0 && n > 0) ? fmt(n * markenpreis) : '–';
+}
+function addCustomToCart() {
+  const n = parseInt(mkStr) || 0;
+  if (!markenpreis) { showFlash('Preis fehlt!', 'Einstellungen öffnen', true); return; }
+  if (n <= 0) { showFlash('Anzahl eingeben', '', true); return; }
+  cartMarken += n;
+  updateCartBar();
+  mkClear();
+  showFlash(`+${n} Marken`, 'zum Warenkorb', false);
+  vib([20,10,20]);
+}
+
+// ── CHECKOUT MODAL ──
+function openCheckout() {
+  if (cartMarken <= 0) return;
+  gebeStr = '';
+  document.getElementById('modal-summary-text').textContent = `${cartMarken} Marken`;
+  document.getElementById('modal-total-price').textContent  = fmt(cartMarken * markenpreis);
+  updateGebeDisplay();
+  document.getElementById('modal-overlay').classList.add('show');
+}
+function closeCheckout() { document.getElementById('modal-overlay').classList.remove('show'); }
+function handleOverlayClick(e) { if (e.target === document.getElementById('modal-overlay')) closeCheckout(); }
+
+function setGegeben(v) { gebeStr = v; updateGebeDisplay(); }
+function gebeNum(n) {
+  if (n === ',') { if (gebeStr.includes(',')) return; gebeStr = (gebeStr || '0') + ','; }
+  else { gebeStr = gebeStr === '' ? n : gebeStr + n; }
+  const parts = gebeStr.split(',');
+  if (parts[1] && parts[1].length > 2) gebeStr = gebeStr.slice(0,-1);
+  updateGebeDisplay();
+}
+function gebeDel() { gebeStr = gebeStr.length > 1 ? gebeStr.slice(0,-1) : ''; updateGebeDisplay(); }
+function updateGebeDisplay() {
+  const gdEl  = document.getElementById('gd-val');
+  const rgEl  = document.getElementById('rg-val');
+  const rgBox = document.getElementById('rg-box');
+  const g = parseFloat((gebeStr || '0').replace(',','.')) || 0;
+  const p = cartMarken * markenpreis;
+  gdEl.textContent = gebeStr === '' ? '–' : gebeStr;
+  if (g > 0) {
+    const diff = Math.round((g - p) * 100) / 100;
+    rgEl.textContent = fmt(Math.abs(diff));
+    rgEl.className   = 'rg-val ' + (diff >= 0 ? 'pos' : 'neg');
+    rgBox.className  = 'rueckgeld-box ' + (diff >= 0 ? 'pos' : 'neg');
+  } else {
+    rgEl.textContent = '–'; rgEl.className = 'rg-val'; rgBox.className = 'rueckgeld-box';
+  }
+}
+function confirmCheckout(method) {
+  const p = cartMarken * markenpreis;
+  if (method === 'karte') {
+    addTx({ type:'marken', marken:cartMarken, amount:p, payment:'karte', label:`${cartMarken} Marken` });
+    closeCheckout();
+    showFlash(fmt(p), '💳 Karte gebucht', false);
+  } else {
+    const g    = parseFloat((gebeStr || '0').replace(',','.')) || 0;
+    const diff = Math.round((g - p) * 100) / 100;
+    addTx({ type:'marken', marken:cartMarken, amount:p, payment:'bar', label:`${cartMarken} Marken` });
+    closeCheckout();
+    const sub = g > 0 ? (diff >= 0 ? `${fmt(diff)} zurück` : 'zu wenig!') : 'ohne Rückgeld';
+    showFlash(fmt(p), sub, false);
+  }
+  resetCart();
+  vib([30,20,30]);
+}
+
+// ── SPENDE ──
+function spNum(n) {
+  if (n === ',') { if (spStr.includes(',')) return; spStr += ','; }
+  else { spStr = spStr === '0' ? n : spStr + n; }
+  const parts = spStr.split(',');
+  if (parts[1] && parts[1].length > 2) spStr = spStr.slice(0,-1);
+  document.getElementById('sp-val').textContent = spStr;
+}
+function spDel() { spStr = spStr.length > 1 ? spStr.slice(0,-1) : '0'; document.getElementById('sp-val').textContent = spStr; }
+function spReset() { spStr = '0'; document.getElementById('sp-val').textContent = '0'; }
+function spPreset(v) { spStr = v; document.getElementById('sp-val').textContent = v; }
+function bookSpende() {
+  const amount = parseFloat(spStr.replace(',','.')) || 0;
+  if (amount <= 0) { showFlash('Betrag eingeben', '', true); return; }
+  addTx({ type:'spende', amount, label:'Spende' });
+  showFlash(fmt(amount), 'Danke! 💛', true);
+  spReset(); vib(60);
+}
+
+// ── TRANSACTIONS ──
+function addTx(tx) {
+  tx.time = new Date().toISOString();
+  transactions.unshift(tx);
+  localStorage.setItem('ej_tx', JSON.stringify(transactions));
+  updateTopbar();
+}
+function getStats() {
+  const m = transactions.filter(t => t.type==='marken');
+  const s = transactions.filter(t => t.type==='spende');
+  const karte = m.filter(t => t.payment === 'karte');
+  const bar   = m.filter(t => t.payment !== 'karte'); // legacy without payment counts as bar
+  return {
+    markenEur:   m.reduce((a,t)=>a+t.amount,0),
+    spendenEur:  s.reduce((a,t)=>a+t.amount,0),
+    markenCount: m.reduce((a,t)=>a+(t.marken||0),0),
+    spendenCount:s.length,
+    karteEur:    karte.reduce((a,t)=>a+t.amount,0),
+    karteCount:  karte.length,
+    barEur:      bar.reduce((a,t)=>a+t.amount,0),
+    barCount:    bar.length,
+  };
+}
+function updateTopbar() {
+  const s = getStats();
+  document.getElementById('tb-marken').textContent  = fmt(s.markenEur);
+  document.getElementById('tb-spenden').textContent = fmt(s.spendenEur);
+  document.getElementById('tb-gesamt').textContent  = fmt(s.markenEur + s.spendenEur);
+}
+function renderUebersicht() {
+  const s = getStats();
+  document.getElementById('st-marken').textContent      = fmt(s.markenEur);
+  document.getElementById('st-spenden').textContent     = fmt(s.spendenEur);
+  document.getElementById('st-gesamt').textContent      = fmt(s.markenEur + s.spendenEur);
+  document.getElementById('st-marken-sub').textContent  = `${s.markenCount} Marken verkauft`;
+  document.getElementById('st-spenden-sub').textContent = `${s.spendenCount} Spende${s.spendenCount!==1?'n':''}`;
+  document.getElementById('st-bar').textContent         = fmt(s.barEur);
+  document.getElementById('st-bar-sub').textContent     = `${s.barCount} Buchung${s.barCount!==1?'en':''}`;
+  document.getElementById('st-karte').textContent       = fmt(s.karteEur);
+  document.getElementById('st-karte-sub').textContent   = `${s.karteCount} Buchung${s.karteCount!==1?'en':''}`;
+  const list = document.getElementById('tx-list');
+  if (!transactions.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-family:Space Mono,monospace;font-size:.75rem;padding:1rem 0;text-align:center;">Noch keine Buchungen</div>';
+    return;
+  }
+  list.innerHTML = transactions.slice(0,60).map(t => {
+    const d  = new Date(t.time);
+    const ts = d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+    const ds = d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
+    let icon, label;
+    if (t.type === 'spende') { icon = '💛'; label = t.label; }
+    else if (t.payment === 'karte') { icon = '💳'; label = `${t.label} · Karte`; }
+    else { icon = '💵'; label = `${t.label} · Bar`; }
+    return `<div class="tx">
+      <span class="ti">${icon}</span>
+      <div class="td"><div class="tn">${label}</div><div class="tt">${ds} · ${ts}</div></div>
+      <span class="ta ${t.type==='spende'?'ta-gold':'ta-lime'}">+${fmt(t.amount)}</span>
+    </div>`;
+  }).join('');
+}
+
+// ── EINSTELLUNGEN ──
+function savePreis() {
+  const v = parseFloat(document.getElementById('markenpreis-input').value);
+  if (!v || v <= 0) { showFlash('Ungültig','',true); return; }
+  markenpreis = v;
+  localStorage.setItem('ej_preis', v);
+  refreshPriceLabels();
+  updateMkDisplay();
+  updateCartBar();
+  renderSettings();
+  showFlash(fmt(v)+' / Marke','Gespeichert ✓',false);
+}
+function renderSettings() {
+  if (markenpreis > 0) document.getElementById('markenpreis-input').value = markenpreis.toFixed(2);
+  document.getElementById('preview-preise').innerHTML = markenpreis > 0
+    ? [...PAKETE.map(n => `${n}er Paket → ${fmt(n * markenpreis)}`),
+       `1 Marke → ${fmt(markenpreis)}`].join('<br>')
+    : '<span style="color:var(--muted)">Bitte Markenpreis setzen</span>';
+}
+function confirmReset() {
+  if (confirm('Wirklich alle Buchungen löschen?')) {
+    transactions = []; localStorage.removeItem('ej_tx');
+    updateTopbar(); showFlash('Gelöscht','Daten zurückgesetzt',true);
+  }
+}
+
+// ── NAV ──
+function showPage(id, tab) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  tab.classList.add('active');
+  if (id === 'uebersicht') renderUebersicht();
+  if (id === 'settings') renderSettings();
+}
+
+// ── HELPERS ──
+let ft;
+function showFlash(val, lbl, isGold) {
+  const f = document.getElementById('flash');
+  document.getElementById('flash-val').textContent = val;
+  document.getElementById('flash-lbl').textContent = lbl;
+  f.className = 'flash show' + (isGold ? ' gold' : '');
+  clearTimeout(ft); ft = setTimeout(() => f.classList.remove('show'), 1400);
+}
+function fmt(v) { return v.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €'; }
+function updateClock() { document.getElementById('clock').textContent = new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}); }
+function vib(p) { if (navigator.vibrate) navigator.vibrate(p); }
+
+init();
+
+// PWA Service Worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js')
+      .catch(err => console.log('SW error:', err));
+  });
+}
+</script>
+</body>
+</html>
