@@ -1,27 +1,17 @@
 const CACHE = 'eitorfjam-kasse-v1';
 
 const ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-  '/icon-192.png',
-  '/icon-512.png',
-  'https://fonts.googleapis.com/css2?family=Righteous&family=Space+Mono:wght@400;700&family=Fredoka:wght@400;600;700&display=swap'
+  '/eitorfjam-kasse/',
+  '/eitorfjam-kasse/index.html',
+  '/eitorfjam-kasse/manifest.json',
+  '/eitorfjam-kasse/icon-192.png',
+  '/eitorfjam-kasse/icon-512.png',
 ];
 
 // Install: cache all assets
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE).then(cache => {
-      // Cache local assets reliably, Google Fonts best-effort
-      return cache.addAll([
-        '/',
-        '/index.html',
-        '/manifest.json',
-        '/icon-192.png',
-        '/icon-512.png',
-      ]);
-    })
+    caches.open(CACHE).then(cache => cache.addAll(ASSETS))
   );
   self.skipWaiting();
 });
@@ -42,16 +32,14 @@ self.addEventListener('fetch', event => {
     caches.match(event.request).then(cached => {
       if (cached) return cached;
       return fetch(event.request).then(response => {
-        // Cache successful GET responses
         if (event.request.method === 'GET' && response.status === 200) {
           const copy = response.clone();
           caches.open(CACHE).then(cache => cache.put(event.request, copy));
         }
         return response;
       }).catch(() => {
-        // Offline fallback for navigation requests
         if (event.request.mode === 'navigate') {
-          return caches.match('/index.html');
+          return caches.match('/eitorfjam-kasse/index.html');
         }
       });
     })
